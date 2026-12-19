@@ -75,6 +75,19 @@ export default function Home() {
       setResumeFile(file);
       setResumeFileName(file.name);
       localStorage.setItem("hr-resume-name", file.name);
+
+      // Persist file in localStorage so it survives serverless cold starts & page reloads
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          if (typeof reader.result === "string") {
+            localStorage.setItem("hr-resume-data", reader.result);
+          }
+        } catch {
+          // Ignore quota errors for large files; in-memory state still works for this session
+        }
+      };
+      reader.readAsDataURL(file);
       
       const formData = new FormData();
       formData.append("file", file);
@@ -143,6 +156,9 @@ export default function Home() {
       formData.append("recipient", email);
       formData.append("subject", subject);
       formData.append("body", body);
+      if (resumeFile) {
+        formData.append("file", resumeFile);
+      }
       
       try {
         const res = await fetch("/api/send-email", {
@@ -189,10 +205,24 @@ export default function Home() {
     const savedBody = localStorage.getItem("hr-email-body");
     const savedSubject = localStorage.getItem("hr-email-subject");
     const savedResumeName = localStorage.getItem("hr-resume-name");
+    const savedResumeData = localStorage.getItem("hr-resume-data");
     
     if (savedBody) setBody(savedBody);
     if (savedSubject) setSubject(savedSubject);
     if (savedResumeName) setResumeFileName(savedResumeName);
+    if (savedResumeData) {
+      fetch(savedResumeData)
+        .then((res) => res.blob())
+        .then((blob) => {
+          const restoredFile = new File([blob], savedResumeName || "resume.pdf", {
+            type: blob.type || "application/pdf",
+          });
+          setResumeFile(restoredFile);
+        })
+        .catch(() => {
+          localStorage.removeItem("hr-resume-data");
+        });
+    }
   }, []);
 
   useEffect(() => {

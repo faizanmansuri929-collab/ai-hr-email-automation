@@ -4,6 +4,7 @@ import { google } from "googleapis";
 import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import fs from "fs";
+import os from "os";
 import path from "path";
 
 export async function POST(req: NextRequest) {
@@ -38,12 +39,15 @@ export async function POST(req: NextRequest) {
         contentType: file.type || "application/pdf"
       });
     } else {
-      // Fallback to default resume
-      const resumePath = path.join(process.cwd(), "public", "resume.pdf");
+      // Fallback to uploaded temp resume or default bundled resume
+      const tmpResumePath = path.join(os.tmpdir(), "resume.pdf");
+      const defaultResumePath = path.join(process.cwd(), "public", "resume.pdf");
+      const resumePath = fs.existsSync(tmpResumePath) ? tmpResumePath : defaultResumePath;
+
       if (fs.existsSync(resumePath)) {
         attachments.push({
           filename: "resume.pdf",
-          path: resumePath,
+          content: fs.readFileSync(resumePath),
           contentType: "application/pdf"
         });
       } else {

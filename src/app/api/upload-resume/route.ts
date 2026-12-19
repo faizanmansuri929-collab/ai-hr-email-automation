@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import fs from "fs";
+import os from "os";
 import path from "path";
 
 export async function POST(req: NextRequest) {
@@ -19,11 +20,12 @@ export async function POST(req: NextRequest) {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    
-    const resumePath = path.join(process.cwd(), "public", "resume.pdf");
+
+    // Write to the OS temp directory (/tmp on Vercel) since /var/task/public is read-only
+    const resumePath = path.join(os.tmpdir(), "resume.pdf");
     fs.writeFileSync(resumePath, buffer);
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, fileName: file.name });
   } catch (error: any) {
     console.error("Error uploading resume:", error);
     return NextResponse.json({ error: "Failed to upload resume" }, { status: 500 });
